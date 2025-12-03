@@ -26,6 +26,9 @@ buttony chyba a nie żadne docki ani toolbary - one są child od main window
 
 qtgui.qpainter
 
+rysowanie żeby zostawało mimo działania wideo
+
+
 ============
 
 create a new venv using python -m venv video_player

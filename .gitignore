@@ -2,3 +2,4 @@ video_player
 testvid.mp4
 main-copy.py
 test.py
+__pycache__

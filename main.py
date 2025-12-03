@@ -79,7 +79,8 @@ class Mainframe(QtWidgets.QWidget):
 
     def create_video_page(self):
         widget = QtWidgets.QWidget()
-        video_layout = QtWidgets.QVBoxLayout(widget)
+        main_layout = QtWidgets.QHBoxLayout(widget)
+        video_layout = QtWidgets.QVBoxLayout()
 
         # Create a label for the video / camera
         self.video_label = QtWidgets.QLabel()
@@ -104,11 +105,93 @@ class Mainframe(QtWidgets.QWidget):
         video_layout.addWidget(self.video_label)
         video_layout.addLayout(controls_layout)
 
+        # grid_groupbox = QtWidgets.QGroupBox("Options")
+        options_widget = self.create_drawing_options()
+
+        main_layout.addLayout(video_layout)
+        main_layout.addLayout(options_widget)
+
         # self.main_layout = QtWidgets.QHBoxLayout(self)
         # self.main_layout.addLayout(self.video_layout)
         # self.main_layout.addLayout(self.layout)
 
         return widget
+
+    def create_drawing_options(self):
+        controls_grid = QtWidgets.QGridLayout(self)
+        icons_dir, extension = "icons/", ".png"
+        buttons = [
+            "pen", "line", "square", "circle",
+            "cursor", "move", "resize", "bin"
+        ]
+        for i in range(2):  # columns
+            for j in range(4):  # rows
+                index = i*4 + j
+                if index >= len(buttons):
+                    break
+
+                button = QtWidgets.QPushButton()
+                button.setIcon(
+                    QtGui.QIcon(
+                        icons_dir+buttons[index]+extension
+                    )
+                )
+                controls_grid.addWidget(button, j, i)
+
+                button.clicked.connect(
+                    lambda _, button=buttons[index]: self.handle_drawing_button(
+                        button)
+                )
+        return controls_grid
+
+    def handle_drawing_button(self, button_name):
+        print(f"{button_name} clicked")
+        self.current_mode = button_name
+        self.starting_point = None
+        self.ending_point = None
+        self.drawing = False
+
+        # pixmap = self.video_label.pixmap()
+
+        # if pixmap.isNull():
+        #     print("isnull")
+        #     pixmap = QtGui.QPixmap(self.video_label.size())
+        #     pixmap.fill(QtCore.Qt.GlobalColor.white)
+        # self.painter = QtGui.QPainter(pixmap)
+        # self.painter.setPen(QtCore.Qt.GlobalColor.blue)
+        # self.painter.drawLine(10, 10, 400, 400)
+        # self.painter.end()
+
+        # self.video_label.setPixmap(pixmap)
+        # self.video_label.update()
+
+    def ensure_pixmap(self):
+        pixmap = self.video_label.pixmap()
+        if pixmap.isNull():
+            print("isnull")
+            pixmap = QtGui.QPixmap(self.video_label.size())
+            pixmap.fill(QtCore.Qt.GlobalColor.white)
+            self.video_label.setPixmap(pixmap)
+        return pixmap
+
+    def mousePressEvent(self, event):
+        self.ensure_pixmap()
+        self.starting_point = event.position().toPoint()
+        self.drawing = True
+
+    # TODO: adjust position to start of the frame
+    def mouseMoveEvent(self, event):
+        if self.drawing:
+            pixmap = self.video_label.pixmap()
+            painter = QtGui.QPainter(pixmap)
+            painter.setPen(QtCore.Qt.GlobalColor.blue)
+            painter.drawPoint(event.position().toPoint())
+            painter.end()
+            self.video_label.setPixmap(pixmap)
+            # self.video_label.update()
+
+    def mouseReleaseEvent(self, event):
+        self.drawing = False
 
     def create_welcome_page(self):
         widget = QtWidgets.QWidget()
@@ -134,10 +217,11 @@ class Mainframe(QtWidgets.QWidget):
         # TODO: accept only certain extensions
         if filename:
             self.video_thread.set_source(filename)
-        # self.video_thread.start()
 
     @QtCore.Slot()
     def video_play(self):
+        # TODO: remove line below
+        self.video_thread.set_source('testvid.mp4')
         if not self.video_thread.isRunning():
             self.video_thread.start()
         else:
