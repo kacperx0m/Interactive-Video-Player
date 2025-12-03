@@ -28,6 +28,9 @@ qtgui.qpainter
 
 rysowanie żeby zostawało mimo działania wideo
 
+QtWidgets bo korzystam z widgetów, qimage do i/o na obrazach, qpixmap do wyświetlania obrazów
+
+skończyłem na line w drawingview w mouseventach
 
 ============
 

@@ -1,56 +1,7 @@
 from PySide6 import QtCore, QtWidgets, QtGui, QtMultimedia
 import sys
-import cv2 as cv
-
-
-class Thread(QtCore.QThread):
-    update_frame = QtCore.Signal(QtGui.QImage)
-
-    def __init__(self, parent=None):
-        QtCore.QThread.__init__(self, parent)
-        self.source = None
-        self.running = False
-        self.paused = False
-
-    def run(self):
-        self.capture = cv.VideoCapture(self.source)
-        if not self.capture.isOpened():
-            print("Cannot open camera")
-            return
-
-        self.running = True
-        self.paused = False
-
-        while self.running:  # self.capture.isOpened():
-            if self.paused:
-                self.msleep(30)
-                continue
-
-            ret, frame = self.capture.read()
-
-            if not ret:
-                print("Can't receive frame")
-                continue
-
-            rgb_frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
-
-            h, w, ch = rgb_frame.shape
-            img = QtGui.QImage(rgb_frame.data, w, h, ch * w,
-                               QtGui.QImage.Format.Format_RGB888)
-            scaled_img = img.scaled(
-                640, 500, QtCore.Qt.AspectRatioMode.KeepAspectRatio)
-
-            self.update_frame.emit(scaled_img)
-
-        self.capture.release()
-        sys.exit(-1)
-
-    def set_source(self, source: int | str):
-        self.source = source
-
-    @QtCore.Slot()
-    def pause(self, value):
-        self.paused = value
+from drawingview import Drawingview
+from videothread import Thread
 
 
 class Mainframe(QtWidgets.QWidget):
@@ -82,9 +33,12 @@ class Mainframe(QtWidgets.QWidget):
         main_layout = QtWidgets.QHBoxLayout(widget)
         video_layout = QtWidgets.QVBoxLayout()
 
+        self.drawingview = Drawingview()
+        self.drawingview.setFixedSize(640, 500)
+
         # Create a label for the video / camera
-        self.video_label = QtWidgets.QLabel()
-        self.video_label.setFixedSize(640, 500)
+        # self.video_label = QtWidgets.QLabel()
+        # self.video_label.setFixedSize(640, 500)
 
         controls_layout = QtWidgets.QHBoxLayout()
         self.play_button = QtWidgets.QPushButton()
@@ -102,7 +56,8 @@ class Mainframe(QtWidgets.QWidget):
         controls_layout.addWidget(self.play_button)
         controls_layout.addWidget(self.pause_button)
 
-        video_layout.addWidget(self.video_label)
+        # self.drawingview.set_video_frame(self.video_label)
+        video_layout.addWidget(self.drawingview)
         video_layout.addLayout(controls_layout)
 
         # grid_groupbox = QtWidgets.QGroupBox("Options")
@@ -110,10 +65,6 @@ class Mainframe(QtWidgets.QWidget):
 
         main_layout.addLayout(video_layout)
         main_layout.addLayout(options_widget)
-
-        # self.main_layout = QtWidgets.QHBoxLayout(self)
-        # self.main_layout.addLayout(self.video_layout)
-        # self.main_layout.addLayout(self.layout)
 
         return widget
 
@@ -146,10 +97,7 @@ class Mainframe(QtWidgets.QWidget):
 
     def handle_drawing_button(self, button_name):
         print(f"{button_name} clicked")
-        self.current_mode = button_name
-        self.starting_point = None
-        self.ending_point = None
-        self.drawing = False
+        self.drawingview.set_current_mode(button_name)
 
         # pixmap = self.video_label.pixmap()
 
@@ -164,34 +112,6 @@ class Mainframe(QtWidgets.QWidget):
 
         # self.video_label.setPixmap(pixmap)
         # self.video_label.update()
-
-    def ensure_pixmap(self):
-        pixmap = self.video_label.pixmap()
-        if pixmap.isNull():
-            print("isnull")
-            pixmap = QtGui.QPixmap(self.video_label.size())
-            pixmap.fill(QtCore.Qt.GlobalColor.white)
-            self.video_label.setPixmap(pixmap)
-        return pixmap
-
-    def mousePressEvent(self, event):
-        self.ensure_pixmap()
-        self.starting_point = event.position().toPoint()
-        self.drawing = True
-
-    # TODO: adjust position to start of the frame
-    def mouseMoveEvent(self, event):
-        if self.drawing:
-            pixmap = self.video_label.pixmap()
-            painter = QtGui.QPainter(pixmap)
-            painter.setPen(QtCore.Qt.GlobalColor.blue)
-            painter.drawPoint(event.position().toPoint())
-            painter.end()
-            self.video_label.setPixmap(pixmap)
-            # self.video_label.update()
-
-    def mouseReleaseEvent(self, event):
-        self.drawing = False
 
     def create_welcome_page(self):
         widget = QtWidgets.QWidget()
@@ -240,7 +160,8 @@ class Mainframe(QtWidgets.QWidget):
 
     @QtCore.Slot(QtGui.QImage)
     def set_image(self, image):
-        self.video_label.setPixmap(QtGui.QPixmap.fromImage(image))
+        # self.video_label.setPixmap(QtGui.QPixmap.fromImage(image))
+        self.drawingview.set_video_frame(image)
 
     @QtCore.Slot('QMediaPlayer::PlaybackState')
     def update_buttons(self, state):
