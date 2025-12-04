@@ -30,8 +30,9 @@ rysowanie żeby zostawało mimo działania wideo
 
 QtWidgets bo korzystam z widgetów, qimage do i/o na obrazach, qpixmap do wyświetlania obrazów
 
-skończyłem na line w drawingview w mouseventach
-
+przesuwa pisak na początku zawsze
+zamiast remove i add to setRect/Ellipse/Line
+przesuwanie i inne
 ============
 
 create a new venv using python -m venv video_player
