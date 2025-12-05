@@ -32,9 +32,9 @@ class Mainframe(QtWidgets.QWidget):
         widget = QtWidgets.QWidget()
         main_layout = QtWidgets.QHBoxLayout(widget)
         video_layout = QtWidgets.QVBoxLayout()
+        options_layout = QtWidgets.QVBoxLayout()
 
         self.drawingview = Drawingview()
-        self.drawingview.setFixedSize(640, 500)
 
         # Create a label for the video / camera
         # self.video_label = QtWidgets.QLabel()
@@ -61,57 +61,99 @@ class Mainframe(QtWidgets.QWidget):
         video_layout.addLayout(controls_layout)
 
         # grid_groupbox = QtWidgets.QGroupBox("Options")
-        options_widget = self.create_drawing_options()
-
-        main_layout.addLayout(video_layout)
-        main_layout.addLayout(options_widget)
-
-        return widget
-
-    def create_drawing_options(self):
-        controls_grid = QtWidgets.QGridLayout(self)
         icons_dir, extension = "icons/", ".png"
         buttons = [
             "pen", "line", "square", "circle",
             "cursor", "move", "resize", "bin"
         ]
-        for i in range(2):  # columns
-            for j in range(4):  # rows
-                index = i*4 + j
+        dimensions = (2, 4)
+        drawing_options_layout = self.create_controls_grid(
+            icons_dir, extension, buttons, dimensions)
+
+        buttons = {
+            "change color-space": ["RGB", "HSV", "GRAY"],
+            "change video resolution": ["1920x1080", "1280x720", "854x480"],
+            "add filter": ["", "boost saturation", "color selection",
+                           "edge detector", "sharpen", "erosion",
+                           "dilation", "threshold"]
+        }
+        dimensions = (1, 3)
+        video_options_layout = self.create_controls_grid(
+            None, None, buttons, dimensions
+        )
+
+        options_layout.addLayout(drawing_options_layout)
+        options_layout.addLayout(video_options_layout)
+
+        main_layout.addLayout(video_layout)
+        main_layout.addLayout(options_layout)
+
+        return widget
+
+    def create_controls_grid(self, icons_dir, extension, buttons, dimensions):
+        controls_grid = QtWidgets.QGridLayout(self)
+
+        for i in range(dimensions[0]):  # columns
+            for j in range(dimensions[1]):  # rows
+                index = i*dimensions[1] + j
                 if index >= len(buttons):
                     break
 
-                button = QtWidgets.QPushButton()
-                button.setIcon(
-                    QtGui.QIcon(
-                        icons_dir+buttons[index]+extension
+                if icons_dir:
+                    button = QtWidgets.QPushButton()
+                    button.setIcon(
+                        QtGui.QIcon(
+                            icons_dir+buttons[index]+extension
+                        )
                     )
-                )
-                controls_grid.addWidget(button, j, i)
+                    button.clicked.connect(
+                        lambda _, button=buttons[index]: self.handle_drawing_button(
+                            button)
+                    )
 
-                button.clicked.connect(
-                    lambda _, button=buttons[index]: self.handle_drawing_button(
-                        button)
-                )
+                # TODO: check to checkbox from combobox
+                else:
+                    button = QtWidgets.QComboBox()
+                    buttons_list = list(buttons)
+                    button.addItems(buttons.get(buttons_list[index]))
+                    button_label = QtWidgets.QLabel(buttons_list[index])
+                    button.currentTextChanged.connect(
+                        lambda text, button=buttons_list[index]: self.handle_video_button(
+                            text, button)
+                    )
+                    controls_grid.addWidget(button_label, j, i)
+
+                controls_grid.addWidget(button, j, i+1)
+
         return controls_grid
 
     def handle_drawing_button(self, button_name):
         print(f"{button_name} clicked")
         self.drawingview.set_current_mode(button_name)
 
-        # pixmap = self.video_label.pixmap()
-
-        # if pixmap.isNull():
-        #     print("isnull")
-        #     pixmap = QtGui.QPixmap(self.video_label.size())
-        #     pixmap.fill(QtCore.Qt.GlobalColor.white)
-        # self.painter = QtGui.QPainter(pixmap)
-        # self.painter.setPen(QtCore.Qt.GlobalColor.blue)
-        # self.painter.drawLine(10, 10, 400, 400)
-        # self.painter.end()
-
-        # self.video_label.setPixmap(pixmap)
-        # self.video_label.update()
+    def handle_video_button(self, text, button_name):
+        print(f"{text} {button_name}")
+        if button_name == "change color-space":
+            self.video_thread.set_color_space(text)
+        if text == "boost saturation":
+            self.video_thread.set_color_space("HSV")
+            self.video_thread.saturation_booster(1.5)
+        if button_name == "change video resolution":
+            self.video_thread.set_resolution(text.split("x"))
+        if text == "color selection":
+            self.video_thread.set_color_selection()
+        if text == "edge detector":
+            self.video_thread.set_edge_detection()
+        if text == "sharpen":
+            self.video_thread.set_sharpen()
+        if text == "erosion":
+            self.video_thread.add_filter(text)
+        if text == "dilation":
+            self.video_thread.add_filter(text)
+        if text == "threshold":
+            self.video_thread.add_filter(text)
+        if text == "":
+            self.video_thread.add_filter(text)
 
     def create_welcome_page(self):
         widget = QtWidgets.QWidget()
@@ -175,7 +217,7 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication([])
 
     widget = Mainframe()
-    widget.resize(800, 600)
+    widget.resize(1280, 720)
     widget.show()
 
     sys.exit(app.exec())

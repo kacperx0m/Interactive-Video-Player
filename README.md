@@ -30,9 +30,14 @@ rysowanie żeby zostawało mimo działania wideo
 
 QtWidgets bo korzystam z widgetów, qimage do i/o na obrazach, qpixmap do wyświetlania obrazów
 
-przesuwa pisak na początku zawsze
+przesuwa pisak na początek?
 zamiast remove i add to setRect/Ellipse/Line
-przesuwanie i inne
+przesuwanie i inne, dodać tekst
+radio lub combo box
+filtry dopracować, dobrze by je było dać przed scalowaniem
+przy zmianie na 1080p błąd jakiś
+zmienić combobox na przetwarzaniu wideo na checkbox 
+powiększanie
 ============
 
 create a new venv using python -m venv video_player

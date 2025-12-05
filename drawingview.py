@@ -6,6 +6,10 @@ class Drawingview(QtWidgets.QGraphicsView):
         super().__init__()
         self.scene = QtWidgets.QGraphicsScene(self)
         self.setScene(self.scene)
+        self.setFixedSize(1282, 722)
+        # TODO: fix margins
+        self.setSceneRect(0, 0, 1280, 720)
+        self.setViewportMargins(0, 0, 0, 0)
         self.current_mode = "pen"
         self.background_item = None
 
