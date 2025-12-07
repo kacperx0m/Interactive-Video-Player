@@ -9,36 +9,42 @@ class Drawingview(QtWidgets.QGraphicsView):
         self.setFixedSize(1282, 722)
         self.setSceneRect(0, 0, 1280, 720)
         self.setViewportMargins(0, 0, 0, 0)
+        self.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        self.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, True)
+        self.setOptimizationFlag(
+            QtWidgets.QGraphicsView.DontSavePainterState, True)
+        self.setViewportUpdateMode(QtWidgets.QGraphicsView.FullViewportUpdate)
+
         self.current_mode = "pen"
         self.background_item = None
-
         self.drawing = False
         self.start_point = None
         self.last_point = None
         self.drawn_items = []
         self.preview_shape = None
-        self.selected_item = None
 
-    def set_current_mode(self, mode):
+    def set_current_mode(self, mode: str):
         self.current_mode = mode
         if mode == "select":
             self.setDragMode(QtWidgets.QGraphicsView.DragMode.RubberBandDrag)
-        # elif mode == "move":
-        #     self.setDragMode(QtWidgets.QGraphicsView.DragMode.NoDrag)
         elif mode == "bin":
-            # TODO: handle empty list
-            group = self.drawn_items.pop()
-            if not isinstance(type(group), QtWidgets.QGraphicsItem):
-                self.scene.removeItem(group)
-                return
-            for item in list(group.childItems()):
-                print(item.flags())
-                self.scene.removeItem(item)
-            self.scene.destroyItemGroup(group)
+            if self.scene.selectedItems():
+                for el in self.scene.selectedItems():
+                    self.scene.removeItem(el)
+            else:
+                if self.drawn_items:
+                    group = self.drawn_items.pop()
+                    if not isinstance(type(group), QtWidgets.QGraphicsItem):
+                        self.scene.removeItem(group)
+                        return
+                    for item in list(group.childItems()):
+                        print(item.flags())
+                        self.scene.removeItem(item)
+                    self.scene.destroyItemGroup(group)
         else:
             self.setDragMode(QtWidgets.QGraphicsView.DragMode.NoDrag)
 
-    def set_video_frame(self, qimage):
+    def set_video_frame(self, qimage: QtGui.QImage):
         pixmap = QtGui.QPixmap.fromImage(qimage)
         if self.background_item:
             self.scene.removeItem(self.background_item)
@@ -49,10 +55,7 @@ class Drawingview(QtWidgets.QGraphicsView):
 
     def mousePressEvent(self, event):
         print("PRESS mode:", self.current_mode, "button:", event.button())
-        # if self.current_mode in ["select", "move"]:
-        #     super().mousePressEvent(event)
-        #     print("Selected:", self.scene.selectedItems())
-        #     return
+
         if self.current_mode in ["pen", "line", "square", "circle"]:
             self.start_point = self.mapToScene(event.position().toPoint())
             self.drawing = True
@@ -65,20 +68,21 @@ class Drawingview(QtWidgets.QGraphicsView):
             )
         elif self.current_mode == "text":
             self.start_point = self.mapToScene(event.position().toPoint())
-            # self.current_drawing_group = self.scene.createItemGroup([])
             text = EditableText()
             text.setPos(self.start_point)
             self.scene.addItem(text)
-            # self.current_drawing_group.addToGroup(text)
             self.drawn_items.append(text)
+        elif self.current_mode == "resize" and self.scene.selectedItems():
+            self.resize_start_scales = [item.scale()
+                                        for item in self.scene.selectedItems()]
+            self.resize_start_pos = event.position().toPoint()
         else:
             super().mousePressEvent(event)
             print("Selected:", self.scene.selectedItems())
             return
 
+    # TODO: change adding, removing from scene to setting shape
     def mouseMoveEvent(self, event):
-        # if self.current_mode in ["select", "move"]:
-        #     super().mouseMoveEvent(event)
         if self.drawing and self.current_mode == "pen":
             current_point = self.mapToScene(event.position().toPoint())
             line = QtWidgets.QGraphicsLineItem(
@@ -95,9 +99,16 @@ class Drawingview(QtWidgets.QGraphicsView):
         if self.drawing and self.current_mode in ["line", "square", "circle"]:
             self.shape_handler(event, self.current_mode)
 
-        # if self.current_mode not in ["pen", "line", "square", "circle"]:
+        if self.current_mode == "resize" and self.resize_start_pos:
+            distance = event.position().x() - self.resize_start_pos.x()
+            factor = 1 + distance / 200
+            for item, scale in zip(self.scene.selectedItems(), self.resize_start_scales):
+                item.setTransformOriginPoint(item.boundingRect().center())
+                item.setScale(max(0.1, scale * factor))
+
         super().mouseMoveEvent(event)
 
+    # TODO: change adding, removing from scene to setting shape
     def shape_handler(self, event, shape: str):
         if self.start_point is None:
             self.start_point = self.mapToScene(event.position().toPoint())
@@ -131,12 +142,13 @@ class Drawingview(QtWidgets.QGraphicsView):
             self.scene.addItem(self.preview_shape)
 
     def mouseReleaseEvent(self, event):
-        # if self.current_mode in ["select", "move:"]:
-        #     super().mouseReleaseEvent(event)
-        #     print("selected release", self.scene.selectedItems())
         if self.current_mode == "pen":
             self.drawing = False
             self.drawn_items.append(self.current_drawing_group)
+
+        if self.current_mode == "resize" and self.resize_start_pos:
+            self.resize_start_pos = None
+            self.resize_start_scales = None
 
         if self.preview_shape:
             self.drawing = False
@@ -145,11 +157,13 @@ class Drawingview(QtWidgets.QGraphicsView):
             self.preview_shape = None
         self.start_point = None
 
-        # if self.current_mode not in ["pen", "line", "square", "circle"]:
         super().mouseReleaseEvent(event)
-        # print("Selected:", self.scene.selectedItems())
-        print("RELEASE mode:", self.current_mode,
-              "selected:", self.scene.selectedItems())
+        # print("RELEASE mode:", self.current_mode,
+        #       "selected:", self.scene.selectedItems())
+
+    def reset_background_item(self):
+        self.scene.removeItem(self.background_item)
+        self.background_item = None
 
 
 class EditableText(QtWidgets.QGraphicsTextItem):

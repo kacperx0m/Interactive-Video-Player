@@ -2,7 +2,6 @@ from PySide6 import QtCore, QtWidgets, QtGui, QtMultimedia
 import sys
 from drawingview import Drawingview
 from videothread import Thread
-from math import ceil
 
 
 class Mainframe(QtWidgets.QWidget):
@@ -11,13 +10,11 @@ class Mainframe(QtWidgets.QWidget):
 
         main_layout = QtWidgets.QVBoxLayout(self)
         self.stacked_widget = QtWidgets.QStackedWidget()
-        # self.setLayout(QtWidgets.QVBoxLayout())
         main_layout.addWidget(self.stacked_widget)
 
-        # TODO: uncomment
         # Page 0: welcome and choose
-        # self.welcome_page = self.create_welcome_page()
-        # self.stacked_widget.addWidget(self.welcome_page)
+        self.welcome_page = self.create_welcome_page()
+        self.stacked_widget.addWidget(self.welcome_page)
 
         # Page 1: video and controls
         self.video_page = self.create_video_page()
@@ -26,9 +23,6 @@ class Mainframe(QtWidgets.QWidget):
         self.video_thread = Thread()
         self.video_thread.update_frame.connect(self.set_image)
 
-        # options = QtWidgets.QDockWidget("Options", self)
-        # options.setAllowedAreas(QtCore.Qt.RightDockWidgetArea)
-
     def create_video_page(self):
         widget = QtWidgets.QWidget()
         main_layout = QtWidgets.QHBoxLayout(widget)
@@ -36,10 +30,6 @@ class Mainframe(QtWidgets.QWidget):
         options_layout = QtWidgets.QVBoxLayout()
 
         self.drawingview = Drawingview()
-
-        # Create a label for the video / camera
-        # self.video_label = QtWidgets.QLabel()
-        # self.video_label.setFixedSize(640, 500)
 
         controls_layout = QtWidgets.QHBoxLayout()
         self.play_button = QtWidgets.QPushButton()
@@ -57,7 +47,6 @@ class Mainframe(QtWidgets.QWidget):
         controls_layout.addWidget(self.play_button)
         controls_layout.addWidget(self.pause_button)
 
-        # self.drawingview.set_video_frame(self.video_label)
         video_layout.addWidget(self.drawingview)
         video_layout.addLayout(controls_layout)
 
@@ -89,12 +78,24 @@ class Mainframe(QtWidgets.QWidget):
         options_layout.addLayout(drawing_options_layout)
         options_layout.addLayout(video_options_layout)
 
+        options_layout.addStretch()
+        go_back_button = QtWidgets.QPushButton("Go back")
+        go_back_button.clicked.connect(self.go_back)
+        options_layout.addWidget(
+            go_back_button, alignment=QtCore.Qt.AlignRight)
+
         main_layout.addLayout(video_layout)
         main_layout.addLayout(options_layout)
 
         return widget
 
-    def create_controls_grid(self, icons_dir, extension, buttons, dimensions):
+    def create_controls_grid(
+            self,
+            icons_dir: str,
+            extension: str,
+            buttons: list | dict,
+            dimensions: tuple
+    ):
         controls_grid = QtWidgets.QGridLayout(self)
         controls_grid.setRowStretch(10, 10)
         self.video_controls = {"change color-space": {},
@@ -121,14 +122,11 @@ class Mainframe(QtWidgets.QWidget):
                             button)
                     )
                     controls_grid.addWidget(button, j, i+1)
-
                 else:
                     elements_per_column = 3
                     buttons_list = list(buttons)
                     current_name = buttons_list[index]
                     button_label = QtWidgets.QLabel()
-                    # print(button_label.frameRect().height(),
-                    #       controls_grid.rowStretch(0))
                     controls_grid.addWidget(
                         button_label, line_count, i)
                     line_count += 1
@@ -147,53 +145,58 @@ class Mainframe(QtWidgets.QWidget):
 
         return controls_grid
 
-    def handle_drawing_button(self, button_name):
+    def handle_drawing_button(self, button_name: str):
         print(f"{button_name} clicked")
         self.drawingview.set_current_mode(button_name)
 
-    def handle_video_button(self, checked, text):
-        print(f"{checked} {text}")
+    def handle_video_button(self, checked: bool, text: str):
         if text in ["RGB", "HSV", "GRAY"]:
             self.video_thread.set_color_space(text)
+            self.video_thread.apply_changes_to_frame()
             for name, checkbox in self.video_controls["change color-space"].items():
                 if name != text:
                     checkbox.setChecked(False)
                 elif not checked:
                     checkbox.setChecked(True)
-        if checked and text in ["1920x1080", "1280x720", "854x480"]:
+        elif checked and text in ["1920x1080", "1280x720", "854x480"]:
             self.video_thread.set_resolution(text.split("x"))
+            self.video_thread.apply_changes_to_frame()
             for name, checkbox in self.video_controls["change video resolution"].items():
                 if name != text:
                     checkbox.setChecked(False)
                 elif not checked:
                     checkbox.setChecked(True)
-        if text == "boost saturation":
-            self.video_thread.set_color_space("HSV")
-            self.video_thread.saturation_booster(1.5)
-        if text == "color selection":
-            self.video_thread.set_color_selection()
-        if text == "edge detector":
-            self.video_thread.set_edge_detection()
-        if text == "sharpen":
-            self.video_thread.set_sharpen()
-        if text == "erosion":
-            self.video_thread.add_filter(text)
-        if text == "dilation":
-            self.video_thread.add_filter(text)
-        if text == "threshold":
-            self.video_thread.add_filter(text)
+        else:
+            if text in ["threshold", "erosion", "dilation", "edge detector"]:
+                self.video_thread.set_color_space("GRAY")
+                self.video_controls["change color-space"]["GRAY"].setChecked(
+                    True)
+                for name, cb in self.video_controls["change color-space"].items():
+                    if name != "GRAY":
+                        cb.setChecked(False)
+            self.video_thread.toggle_filter(text, checked)
+            self.video_thread.apply_changes_to_frame()
 
     def create_welcome_page(self):
         widget = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(widget)
         self.video_button = QtWidgets.QPushButton("Load video")
+        self.video_button.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
         self.camera_button = QtWidgets.QPushButton("Load image from camera")
+        self.camera_button.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
         self.welcome_text = QtWidgets.QLabel(
-            "Choose a mode", alignment=QtCore.Qt.AlignCenter)
+            "Choose a mode", margin=30)
+        font = self.welcome_text.font()
+        font.setPointSize(18)
+        self.welcome_text.setFont(font)
 
-        layout.addWidget(self.welcome_text)
-        layout.addWidget(self.video_button)
-        layout.addWidget(self.camera_button)
+        layout.addStretch()
+        layout.addWidget(self.welcome_text, alignment=QtCore.Qt.AlignHCenter)
+        layout.addWidget(self.video_button, alignment=QtCore.Qt.AlignHCenter)
+        layout.addWidget(self.camera_button, alignment=QtCore.Qt.AlignHCenter)
+        layout.addStretch()
 
         self.video_button.clicked.connect(self.video_clicked)
         self.camera_button.clicked.connect(self.camera_clicked)
@@ -202,16 +205,21 @@ class Mainframe(QtWidgets.QWidget):
 
     @QtCore.Slot()
     def video_clicked(self):
+        filters = "Video files (*.mp4 *.avi *.mkv *.mov)"
         self.stacked_widget.setCurrentIndex(1)
-        filename, _ = QtWidgets.QFileDialog.getOpenFileName(self)
-        # TODO: accept only certain extensions
+        filename, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "choose video file", "", filters)
         if filename:
+            if self.video_thread.isRunning():
+                self.video_thread.stop()
+                self.video_thread.wait()
             self.video_thread.set_source(filename)
+            self.video_thread.preload()
+        else:
+            return
 
     @QtCore.Slot()
     def video_play(self):
-        # TODO: remove line below
-        self.video_thread.set_source('testvid.mp4')
         if not self.video_thread.isRunning():
             self.video_thread.start()
         else:
@@ -226,11 +234,9 @@ class Mainframe(QtWidgets.QWidget):
     def camera_clicked(self):
         print("Starting stream from a camera")
         self.video_thread.set_source(-1)
-        # self.video_thread.start()
 
     @QtCore.Slot(QtGui.QImage)
     def set_image(self, image):
-        # self.video_label.setPixmap(QtGui.QPixmap.fromImage(image))
         self.drawingview.set_video_frame(image)
 
     @QtCore.Slot('QMediaPlayer::PlaybackState')
@@ -240,12 +246,21 @@ class Mainframe(QtWidgets.QWidget):
         self.pause_action.setEnabled(
             state == QtMultimedia.QMediaPlayer.PlayingState)
 
+    @QtCore.Slot()
+    def go_back(self):
+        if self.video_thread.isRunning():
+            self.video_thread.pause(True)
+            self.video_thread.stop()
+            self.video_thread.wait()
+        self.drawingview.reset_background_item()
+        self.stacked_widget.setCurrentIndex(0)
+
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication([])
 
     widget = Mainframe()
-    widget.resize(1800, 800)
+    widget.resize(1700, 800)
     # TODO: allow for resizing
     widget.setFixedSize(widget.size())
     widget.show()

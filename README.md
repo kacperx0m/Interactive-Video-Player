@@ -1,43 +1,19 @@
-Wybierz jedno z poniższych zadań:
-
-ZADANIE A:
-Za pomocą dowolnych bibliotek w Python, C++ lub Javascript stwórz aplikację graficzną, w której wczytasz dostarczony plik zawierający chmurę punktów (pliki w formacie txt zawierające listę punktów w przestrzeni 3D ze współrzędnymi X, Y, Z). Wyświetl wizualizację wczytanej chmury punktów oraz oznacz kolorami punkty zgodnie z poniższymi wymaganiami:
-- czerwony - punkty o współrzędnej Z < -1
-- pomarańczowy - punkty o współrzędnej Z >= -1 i Z < 0.5
-- zielony - pozostałe punkty
-
-W aplikacji powinna być możliwość manipulacji chmurą punktów, czyli obracanie oraz przybliżanie. Zaimplementuj możliwość włączania i wyłączania oznaczeń kolorami (domyślnie punkty powinny mieć jednolity kolor).
-Pamiętaj o przejrzystości kodu. Pod uwagę będą brane również walory estetyczne UI. Swoje rozwiązanie umieść w repozytorium na GitHubie. Opisz sposób uruchamiania rozwiązania w pliku README. 
-
-Zadanie B:
-Za pomocą dowolnych bibliotek w Python, C++ lub JavaScript stwórz aplikację graficzną wyświetlającą obraz z kamery lub dowolny wczytany plik video w formacie mp4 (wystarczy implementacja jednej z dwóch opcji). Aplikacja powinna mieć następujące funkcje: 
-- zmiana przestrzeni barw (np. RGB na HSV, GRAY8 itp.)
-- zmiana wyświetlanej rozdzielczości video
-- nałożenie dwóch dowolnych filtrów na video
-- nałożenie HUD na video (dowolny tekst, kształty, linie itp.)
-
-Aplikacja powinna umożliwiać zastosowanie wszystkich powyższych funkcji podczas jednego uruchomienia.
-
-Pamiętaj o przejrzystości kodu. Pod uwagę będą brane również walory estetyczne UI. Swoje rozwiązanie umieść w repozytorium na GitHubie. Opisz sposób uruchamiania rozwiązania w pliku README. 
-
-============
-
-filtry dopracować, dobrze by je było dać przed scalowaniem
-obracanie albo powiększanie, usuwanie aktualnie zaznaczonych elementów
-przy zmianie na 1080p błąd jakiś - po prostu pod koniec filmu wywala błąd
-
-obsługa błędów
-cofanie do poprzedniego okna - szybkie powinno być
-powiększanie okna - aktualnie zablokowane
-zamiast remove i add to setRect/Ellipse/Line
-============
-
 ## Interactive video player
 
-create a new venv using `python -m venv video_player`
-install necessary libraries using `pip -r requirements.txt`
-run using `python main.py`
+This app supports loading video files as well as capturing live camera image. It has interactive editor, which lets you draw, write and move things on top of the video, while in playback or in pause. You can change resolution, color space and apply multiple filters.
 
-application is still under development, not all of the features might work
+### How to run:
 
+Create a new venv using `python -m venv video_player`
+
+Install necessary libraries using: `pip -r requirements.txt`
+
+Activate virtual environment byexecuting `YOUR_PATH/video_player/Scripts/activate` file
+
+Run using: `python main.py`
+
+<br>
+<br>
+
+---
 made by Kacper Góralczyk
