@@ -16,12 +16,18 @@ class Thread(QtCore.QThread):
         self.saturation_boost = 1
         self.filter = []
         self.resolution = ("1920", "1080")
+        self.last_frame = None
 
     def run(self):
         self.capture = cv.VideoCapture(self.source)
         if not self.capture.isOpened():
             print("Cannot open camera")
             return
+
+        fps = self.capture.get(cv.CAP_PROP_FPS)
+        if not fps or fps <= 0:
+            fps = 30
+        fps_in_ms = int(1000/fps)
 
         self.running = True
         self.paused = False
@@ -36,6 +42,8 @@ class Thread(QtCore.QThread):
             frame = cv.resize(
                 frame, (int(self.resolution[0]), int(self.resolution[1]))
             )
+
+            self.last_frame = frame.copy()
 
             if not ret:
                 print("Can't receive frame")
@@ -54,6 +62,8 @@ class Thread(QtCore.QThread):
                     s = cv.min(s, 255)
                     frame = cv.merge([h, s, v])
                     color_frame = cv.cvtColor(frame, cv.COLOR_HSV2RGB)
+                else:
+                    color_frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
 
                 color_format = QtGui.QImage.Format.Format_RGB888
 
@@ -84,6 +94,7 @@ class Thread(QtCore.QThread):
                 QtCore.Qt.AspectRatioMode.IgnoreAspectRatio)
 
             self.update_frame.emit(scaled_img)
+            self.msleep(fps_in_ms)
 
         self.capture.release()
         sys.exit(-1)

@@ -22,24 +22,22 @@ Pamiętaj o przejrzystości kodu. Pod uwagę będą brane również walory estet
 
 ============
 
-buttony chyba a nie żadne docki ani toolbary - one są child od main window
-
-qtgui.qpainter
-
-rysowanie żeby zostawało mimo działania wideo
-
-QtWidgets bo korzystam z widgetów, qimage do i/o na obrazach, qpixmap do wyświetlania obrazów
-
-przesuwa pisak na początek?
-zamiast remove i add to setRect/Ellipse/Line
-przesuwanie i inne, dodać tekst
-radio lub combo box
 filtry dopracować, dobrze by je było dać przed scalowaniem
-przy zmianie na 1080p błąd jakiś
-zmienić combobox na przetwarzaniu wideo na checkbox 
-powiększanie
+obracanie albo powiększanie, usuwanie aktualnie zaznaczonych elementów
+przy zmianie na 1080p błąd jakiś - po prostu pod koniec filmu wywala błąd
+
+obsługa błędów
+cofanie do poprzedniego okna - szybkie powinno być
+powiększanie okna - aktualnie zablokowane
+zamiast remove i add to setRect/Ellipse/Line
 ============
 
-create a new venv using python -m venv video_player
+## Interactive video player
+
+create a new venv using `python -m venv video_player`
 install necessary libraries using `pip -r requirements.txt`
 run using `python main.py`
+
+application is still under development, not all of the features might work
+
+made by Kacper Góralczyk

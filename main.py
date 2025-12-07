@@ -2,6 +2,7 @@ from PySide6 import QtCore, QtWidgets, QtGui, QtMultimedia
 import sys
 from drawingview import Drawingview
 from videothread import Thread
+from math import ceil
 
 
 class Mainframe(QtWidgets.QWidget):
@@ -63,17 +64,17 @@ class Mainframe(QtWidgets.QWidget):
         # grid_groupbox = QtWidgets.QGroupBox("Options")
         icons_dir, extension = "icons/", ".png"
         buttons = [
-            "pen", "line", "square", "circle",
-            "cursor", "move", "resize", "bin"
+            "pen", "line", "square", "circle", "text",
+            "select", "move", "resize", "bin"
         ]
-        dimensions = (2, 4)
+        dimensions = (2, 5)
         drawing_options_layout = self.create_controls_grid(
             icons_dir, extension, buttons, dimensions)
 
         buttons = {
             "change color-space": ["RGB", "HSV", "GRAY"],
             "change video resolution": ["1920x1080", "1280x720", "854x480"],
-            "add filter": ["", "boost saturation", "color selection",
+            "add filter": ["boost saturation", "color selection",
                            "edge detector", "sharpen", "erosion",
                            "dilation", "threshold"]
         }
@@ -81,6 +82,9 @@ class Mainframe(QtWidgets.QWidget):
         video_options_layout = self.create_controls_grid(
             None, None, buttons, dimensions
         )
+        self.video_controls["change color-space"]["RGB"].setChecked(True)
+        self.video_controls["change video resolution"]["1920x1080"].setChecked(
+            True)
 
         options_layout.addLayout(drawing_options_layout)
         options_layout.addLayout(video_options_layout)
@@ -92,8 +96,13 @@ class Mainframe(QtWidgets.QWidget):
 
     def create_controls_grid(self, icons_dir, extension, buttons, dimensions):
         controls_grid = QtWidgets.QGridLayout(self)
+        controls_grid.setRowStretch(10, 10)
+        self.video_controls = {"change color-space": {},
+                               "change video resolution": {},
+                               "add filter": {}}
 
         for i in range(dimensions[0]):  # columns
+            line_count = 0
             for j in range(dimensions[1]):  # rows
                 index = i*dimensions[1] + j
                 if index >= len(buttons):
@@ -101,6 +110,7 @@ class Mainframe(QtWidgets.QWidget):
 
                 if icons_dir:
                     button = QtWidgets.QPushButton()
+                    print(f"added {buttons[index]}")
                     button.setIcon(
                         QtGui.QIcon(
                             icons_dir+buttons[index]+extension
@@ -110,20 +120,30 @@ class Mainframe(QtWidgets.QWidget):
                         lambda _, button=buttons[index]: self.handle_drawing_button(
                             button)
                     )
+                    controls_grid.addWidget(button, j, i+1)
 
-                # TODO: check to checkbox from combobox
                 else:
-                    button = QtWidgets.QComboBox()
+                    elements_per_column = 3
                     buttons_list = list(buttons)
-                    button.addItems(buttons.get(buttons_list[index]))
-                    button_label = QtWidgets.QLabel(buttons_list[index])
-                    button.currentTextChanged.connect(
-                        lambda text, button=buttons_list[index]: self.handle_video_button(
-                            text, button)
-                    )
-                    controls_grid.addWidget(button_label, j, i)
-
-                controls_grid.addWidget(button, j, i+1)
+                    current_name = buttons_list[index]
+                    button_label = QtWidgets.QLabel()
+                    # print(button_label.frameRect().height(),
+                    #       controls_grid.rowStretch(0))
+                    controls_grid.addWidget(
+                        button_label, line_count, i)
+                    line_count += 1
+                    for idx, value in enumerate(buttons[current_name]):
+                        button = QtWidgets.QCheckBox(value)
+                        button.clicked.connect(
+                            lambda value, text=value: self.handle_video_button(
+                                value, text)
+                        )
+                        self.video_controls[current_name][value] = button
+                        column = idx % elements_per_column
+                        add_line = idx // elements_per_column
+                        controls_grid.addWidget(
+                            button, line_count+add_line, i+column)
+                    line_count += 1 + add_line
 
         return controls_grid
 
@@ -131,15 +151,25 @@ class Mainframe(QtWidgets.QWidget):
         print(f"{button_name} clicked")
         self.drawingview.set_current_mode(button_name)
 
-    def handle_video_button(self, text, button_name):
-        print(f"{text} {button_name}")
-        if button_name == "change color-space":
+    def handle_video_button(self, checked, text):
+        print(f"{checked} {text}")
+        if text in ["RGB", "HSV", "GRAY"]:
             self.video_thread.set_color_space(text)
+            for name, checkbox in self.video_controls["change color-space"].items():
+                if name != text:
+                    checkbox.setChecked(False)
+                elif not checked:
+                    checkbox.setChecked(True)
+        if checked and text in ["1920x1080", "1280x720", "854x480"]:
+            self.video_thread.set_resolution(text.split("x"))
+            for name, checkbox in self.video_controls["change video resolution"].items():
+                if name != text:
+                    checkbox.setChecked(False)
+                elif not checked:
+                    checkbox.setChecked(True)
         if text == "boost saturation":
             self.video_thread.set_color_space("HSV")
             self.video_thread.saturation_booster(1.5)
-        if button_name == "change video resolution":
-            self.video_thread.set_resolution(text.split("x"))
         if text == "color selection":
             self.video_thread.set_color_selection()
         if text == "edge detector":
@@ -151,8 +181,6 @@ class Mainframe(QtWidgets.QWidget):
         if text == "dilation":
             self.video_thread.add_filter(text)
         if text == "threshold":
-            self.video_thread.add_filter(text)
-        if text == "":
             self.video_thread.add_filter(text)
 
     def create_welcome_page(self):
@@ -217,7 +245,9 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication([])
 
     widget = Mainframe()
-    widget.resize(1280, 720)
+    widget.resize(1800, 800)
+    # TODO: allow for resizing
+    widget.setFixedSize(widget.size())
     widget.show()
 
     sys.exit(app.exec())
